@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bank System</title>
+  <style>
+    body { font-family: Arial, sans‑serif; margin: 20px; }
+    h1 { color: #333; }
+    form { margin-bottom: 20px; }
+    label { display: block; margin-top: 10px; }
+    input[type="text"], input[type="number"], input[type="password"] {
+      width: 200px; padding: 5px;
+    }
+    input[type="submit"] { margin-top: 10px; padding: 5px 10px; cursor: pointer; }
+    .message { margin-top: 20px; color: green; }
+    .error { color: red; }
+    table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+    table, th, td { border: 1px solid #ddd; }
+    th, td { padding: 8px; text-align: left; }
+  </style>
+</head>
+<body>
+
+  <h1>Bank System</h1>
+
+  <div id="create-account">
+    <h2>Create Account</h2>
+    <form id="create-form">
+      <label for="name">Name:</label>
+      <input type="text" id="name" name="name" required>
+      <label for="initial-deposit">Initial Deposit:</label>
+      <input type="number" id="initial-deposit" name="initial-deposit" value="0" required>
+      <label for="password">Password:</label>
+      <input type="password" id="password" name="password" required>
+      <input type="submit" value="Create Account">
+    </form>
+    <div id="create-message" class="message"></div>
+  </div>
+
+  <div id="deposit">
+    <h2>Deposit Money</h2>
+    <form id="deposit-form">
+      <label for="deposit-id">Account ID:</label>
+      <input type="text" id="deposit-id" name="deposit-id" required>
+      <label for="deposit-password">Account Password:</label>
+      <input type="password" id="deposit-password" name="deposit-password" required>
+      <label for="deposit-amount">Amount:</label>
+      <input type="number" id="deposit-amount" name="deposit-amount" required>
+      <input type="submit" value="Deposit">
+    </form>
+    <div id="deposit-message" class="message"></div>
+  </div>
+
+  <div id="withdraw">
+    <h2>Withdraw Money</h2>
+    <form id="withdraw-form">
+      <label for="withdraw-id">Account ID:</label>
+      <input type="text" id="withdraw-id" name="withdraw-id" required>
+      <label for="withdraw-password">Account Password:</label>
+      <input type="password" id="withdraw-password" name="withdraw-password" required>
+      <label for="withdraw-amount">Amount:</label>
+      <input type="number" id="withdraw-amount" name="withdraw-amount" required>
+      <input type="submit" value="Withdraw">
+    </form>
+    <div id="withdraw-message" class="message"></div>
+  </div>
+
+  <div id="check-balance">
+    <h2>Check Balance</h2>
+    <form id="balance-form">
+      <label for="balance-id">Account ID:</label>
+      <input type="text" id="balance-id" name="balance-id" required>
+      <label for="balance-password">Account Password:</label>
+      <input type="password" id="balance-password" name="balance-password" required>
+      <input type="submit" value="Check Balance">
+    </form>
+    <div id="balance-message" class="message"></div>
+    <div id="balance-result"></div>
+  </div>
+
+  <div id="transaction-history">
+    <h2>Transaction History</h2>
+    <form id="history-form">
+      <label for="history-id">Account ID:</label>
+      <input type="text" id="history-id" name="history-id" required>
+      <label for="history-password">Account Password:</label>
+      <input type="password" id="history-password" name="history-password" required>
+      <input type="submit" value="View History">
+    </form>
+    <div id="history-message" class="message"></div>
+    <table id="history-table" style="display:none;">
+      <thead>
+        <tr>
+          <th>Transaction Type</th>
+          <th>Amount</th>
+          <th>Date</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+
+  <script>
+    // Create Account via backend
+  document.getElementById('create-form').addEventListener('submit', function(event) {
+    event.preventDefault();
+    const name = document.getElementById('name').value.trim();
+    const initialDeposit = parseFloat(document.getElementById('initial-deposit').value) || 0;
+    const password = document.getElementById('password').value;
+    const params = new URLSearchParams({ name: name, 'initial-deposit': initialDeposit, password: password });
+
+    fetch('/create_account', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+        body: params.toString()
+    })
+    .then(response => response.text())  // Expecting plain text (numeric account ID)
+    .then(accountId => {
+        const msgDiv = document.getElementById('create-message');
+        msgDiv.textContent = `Account created successfully! Your Account ID is: ${accountId}`;
+        msgDiv.classList.remove('error');
+    })
+    .catch(error => {
+        const msgDiv = document.getElementById('create-message');
+        msgDiv.textContent = `Request failed: ${error}`;
+        msgDiv.classList.add('error');
+    });
+  });
+    // Deposit
+    document.getElementById('deposit-form').addEventListener('submit', function(event) {
+      event.preventDefault();
+      const accountId = document.getElementById('deposit-id').value.trim();
+      const amount = parseFloat(document.getElementById('deposit-amount').value) || 0;
+      const password = document.getElementById('deposit-password').value;
+
+      const params = new URLSearchParams({
+        'deposit-id': accountId,
+        'deposit-amount': amount,
+        'deposit-password': password
+      });
+
+      fetch('/deposit', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8'
+        },
+        body: params.toString()
+      })
+      .then(response => {
+        const ct = response.headers.get('content-type') || '';
+        if (!ct.includes('application/json')) {
+          throw new Error('Expected JSON but got: ' + ct);
+        }
+        return response.json();
+      })
+      .then(data => {
+        const msgDiv = document.getElementById('deposit-message');
+        if (data.status === 'success') {
+          msgDiv.textContent = data.message;
+          msgDiv.classList.remove('error');
+        } else {
+          msgDiv.textContent = `Error: ${data.message}`;
+          msgDiv.classList.add('error');
+        }
+      })
+      .catch(error => {
+        const msgDiv = document.getElementById('deposit-message');
+        msgDiv.textContent = `Request failed: ${error}`;
+        msgDiv.classList.add('error');
+      });
+    });
+
+    // Withdraw
+    document.getElementById('withdraw-form').addEventListener('submit', function(event) {
+      event.preventDefault();
+      const accountId = document.getElementById('withdraw-id').value.trim();
+      const amount = parseFloat(document.getElementById('withdraw-amount').value) || 0;
+      const password = document.getElementById('withdraw-password').value;
+
+      const params = new URLSearchParams({
+        'withdraw-id': accountId,
+        'withdraw-amount': amount,
+        'withdraw-password': password
+      });
+
+      fetch('/withdraw', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8'
+        },
+        body: params.toString()
+      })
+      .then(response => {
+        const ct = response.headers.get('content-type') || '';
+        if (!ct.includes('application/json')) {
+          throw new Error('Expected JSON but got: ' + ct);
+        }
+        return response.json();
+      })
+      .then(data => {
+        const msgDiv = document.getElementById('withdraw-message');
+        if (data.status === 'success') {
+          msgDiv.textContent = data.message;
+          msgDiv.classList.remove('error');
+        } else {
+          msgDiv.textContent = `Error: ${data.message}`;
+          msgDiv.classList.add('error');
+        }
+      })
+      .catch(error => {
+        const msgDiv = document.getElementById('withdraw-message');
+        msgDiv.textContent = `Request failed: ${error}`;
+        msgDiv.classList.add('error');
+      });
+    });
+
+    // Check Balance
+    document.getElementById('balance-form').addEventListener('submit', function(event) {
+      event.preventDefault();
+      const accountId = document.getElementById('balance-id').value.trim();
+      const password = document.getElementById('balance-password').value;
+
+      const params = new URLSearchParams({
+        'balance-id': accountId,
+        'balance-password': password
+      });
+
+      fetch('/check_balance', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8'
+        },
+        body: params.toString()
+      })
+      .then(response => {
+        const ct = response.headers.get('content-type') || '';
+        if (!ct.includes('application/json')) {
+          throw new Error('Expected JSON but got: ' + ct);
+        }
+        return response.json();
+      })
+      .then(data => {
+        const msgDiv = document.getElementById('balance-message');
+        const resultDiv = document.getElementById('balance-result');
+        if (data.status === 'success') {
+          msgDiv.textContent = '';
+          msgDiv.classList.remove('error');
+          resultDiv.textContent = `Account ID: ${data.account_id}, Balance: ${data.balance}`;
+        } else {
+          msgDiv.textContent = `Error: ${data.message}`;
+          msgDiv.classList.add('error');
+          resultDiv.textContent = '';
+        }
+      })
+      .catch(error => {
+        const msgDiv = document.getElementById('balance-message');
+        msgDiv.textContent = `Request failed: ${error}`;
+        msgDiv.classList.add('error');
+      });
+    });
+
+    // Transaction History
+    document.getElementById('history-form').addEventListener('submit', function(event) {
+      event.preventDefault();
+      const accountId = document.getElementById('history-id').value.trim();
+      const password = document.getElementById('history-password').value;
+
+      const params = new URLSearchParams({
+        'history-id': accountId,
+        'history-password': password
+      });
+
+      fetch('/transaction_history', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8'
+        },
+        body: params.toString()
+      })
+      .then(response => {
+        const ct = response.headers.get('content-type') || '';
+        if (!ct.includes('application/json')) {
+          throw new Error('Expected JSON but got: ' + ct);
+        }
+        return response.json();
+      })
+      .then(data => {
+        const msgDiv = document.getElementById('history-message');
+        const table = document.getElementById('history-table');
+        const tbody = table.querySelector('tbody');
+        if (data.status === 'success') {
+          msgDiv.textContent = '';
+          msgDiv.classList.remove('error');
+          tbody.innerHTML = '';
+          data.transactions.forEach(tr => {
+            const row = document.createElement('tr');
+            const typeCell = document.createElement('td');
+            const amountCell = document.createElement('td');
+            const dateCell = document.createElement('td');
+            typeCell.textContent = tr[0];
+            amountCell.textContent = tr[1];
+            dateCell.textContent = tr[2];
+            row.appendChild(typeCell);
+            row.appendChild(amountCell);
+            row.appendChild(dateCell);
+            tbody.appendChild(row);
+          });
+          table.style.display = 'table';
+        } else {
+          msgDiv.textContent = `Error: ${data.message}`;
+          msgDiv.classList.add('error');
+          table.style.display = 'none';
+        }
+      })
+      .catch(error => {
+        const msgDiv = document.getElementById('history-message');
+        msgDiv.textContent = `Request failed: ${error}`;
+        msgDiv.classList.add('error');
+      });
+    });
+  </script>
+
+</body>
+</html>

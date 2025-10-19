@@ -1,0 +1,20 @@
+CREATE DATABASE banking_system;
+USE banking_system;
+
+CREATE TABLE accounts (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(255) NOT NULL,
+  balance DECIMAL(10,2) NOT NULL,
+  password_hash VARCHAR(255) NOT NULL
+) ;
+
+ALTER TABLE accounts AUTO_INCREMENT = 200 ;
+
+CREATE TABLE transactions (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  account_id INT NOT NULL,
+  type VARCHAR(50) NOT NULL,
+  amount DECIMAL(10,2) NOT NULL,
+  date DATETIME DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (account_id) REFERENCES accounts(id)
+);
